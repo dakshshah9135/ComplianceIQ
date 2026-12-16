@@ -2,7 +2,7 @@
 import datetime
 from pathlib import Path
 
-FUNC_COLORS = {"IDENTIFY":"#3b82f6","PROTECT":"#16a34a","DETECT":"#f59e0b","RESPOND":"#ef4444","RECOVER":"#8b5cf6"}
+FUNC_COLORS = {"GOVERN":"#0f766e","IDENTIFY":"#3b82f6","PROTECT":"#16a34a","DETECT":"#f59e0b","RESPOND":"#ef4444","RECOVER":"#8b5cf6"}
 RISK_C      = {"CRITICAL":"#7c3aed","HIGH":"#dc2626","MEDIUM":"#ea580c","LOW":"#16a34a"}
 MAT_C       = {"0":"#dc2626","1":"#ea580c","2":"#d97706","3":"#16a34a","4":"#2563eb"}
 PRI_C       = {"CRITICAL":"#7c3aed","HIGH":"#dc2626","MEDIUM":"#ea580c","LOW":"#16a34a"}
@@ -155,6 +155,7 @@ def generate_report(report, output_path: str) -> str:
 
   <div class="meta">
     <div class="mc"><div class="ml">Controls Assessed</div><div class="mv">{report.assessed}/{report.total_controls}</div></div>
+    <div class="mc"><div class="ml">Compliance (≥ Repeatable)</div><div class="mv">{report.compliance_pct:.1f}%</div></div>
     <div class="mc"><div class="ml">Compliance Gaps</div><div class="mv" style="color:#dc2626">{len(report.control_gaps)}</div></div>
     <div class="mc"><div class="ml">Critical Risks</div><div class="mv" style="color:#7c3aed">{sum(1 for r in report.risk_register if r.risk_level=='CRITICAL')}</div></div>
     <div class="mc"><div class="ml">High Risks</div><div class="mv" style="color:#dc2626">{sum(1 for r in report.risk_register if r.risk_level=='HIGH')}</div></div>
@@ -163,7 +164,7 @@ def generate_report(report, output_path: str) -> str:
   </div>
 
   <div class="sec">
-    <h2>Maturity by NIST CSF Function</h2>
+    <h2>Maturity by NIST CSF 2.0 Function</h2>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:1.5rem">{func_cards}</div>
     <div style="display:flex;gap:2rem;align-items:flex-start;flex-wrap:wrap">
       <div>{_radar_svg(report.function_scores)}</div>
@@ -204,7 +205,7 @@ def generate_report(report, output_path: str) -> str:
   </div>
 
   <footer>ComplianceIQ v1.0 &nbsp;|&nbsp; Built by <strong>Daksh Shah</strong> &nbsp;|&nbsp;
-  Framework: NIST CSF v1.1 &nbsp;|&nbsp; github.com/dakshshah9135/complianceiq</footer>
+  Framework: NIST CSF 2.0 &nbsp;|&nbsp; github.com/dakshshah9135/complianceiq</footer>
 </div></body></html>"""
 
     Path(output_path).write_text(html, encoding="utf-8")

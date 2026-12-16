@@ -1,11 +1,11 @@
-"""ComplianceIQ | core/analyzer.py — NIST CSF compliance gap & risk analysis engine."""
+"""ComplianceIQ | core/analyzer.py — NIST CSF 2.0 compliance gap & risk analysis engine."""
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 from collections import defaultdict
 
-_CSF = json.loads((Path(__file__).parent.parent / "config" / "nist_csf.json").read_text())
+_CSF = json.loads((Path(__file__).parent.parent / "config" / "nist_csf.json").read_text(encoding="utf-8"))
 
 @dataclass
 class ControlGap:
@@ -52,7 +52,9 @@ class ComplianceReport:
     risk_register:    list[RiskItem]
     top_gaps:         list[ControlGap]
     compliance_pct:   float
+    compliant:        int
     recommendations:  list[str]
+    unknown_controls: list[str] = field(default_factory=list)
 
 RISK_THRESHOLDS = _CSF["risk_matrix"]["thresholds"]
 MATURITY        = _CSF["maturity_levels"]
@@ -69,18 +71,21 @@ def _gap_priority(gap_score: int) -> str:
     return "LOW"
 
 def analyze(assessment_path: str) -> ComplianceReport:
-    data      = json.loads(Path(assessment_path).read_text())
+    data      = json.loads(Path(assessment_path).read_text(encoding="utf-8"))
     org       = data["organization"]
     assessed  = data["control_assessments"]
     risks_raw = data.get("risk_register", [])
 
-    gaps           = []
+    gaps            = []
     function_totals = defaultdict(list)
+    known_ids       = set()
+    compliant       = 0   # controls at Repeatable (3) or above
 
     for func_name, func_data in _CSF["functions"].items():
         for cat_id, cat_data in func_data["categories"].items():
             for ctrl in cat_data["controls"]:
                 cid = ctrl["id"]
+                known_ids.add(cid)
                 a   = assessed.get(cid, {})
                 mat = a.get("maturity", 0)
                 notes = a.get("notes", "Not assessed.")
@@ -88,6 +93,8 @@ def analyze(assessment_path: str) -> ComplianceReport:
                 score  = m_info["score"]
                 gap    = 100 - score
                 function_totals[func_name].append(score)
+                if mat >= 3:
+                    compliant += 1
                 if mat < 3:  # gap = anything below Repeatable
                     gaps.append(ControlGap(
                         control_id=cid, control_desc=ctrl["desc"],
@@ -102,7 +109,10 @@ def analyze(assessment_path: str) -> ComplianceReport:
     func_scores = {f: round(sum(v)/len(v), 1) for f, v in function_totals.items()}
     overall     = round(sum(func_scores.values()) / len(func_scores), 1)
     total_ctrl  = sum(len(cat["controls"]) for fd in _CSF["functions"].values() for cat in fd["categories"].values())
-    compliance_pct = round(sum(1 for g in gaps if g.gap_score == 0) / total_ctrl * 100 if total_ctrl else 0, 1)
+    # Share of framework subcategories at Repeatable (3) or above. Gaps only hold
+    # controls below 3, so this must be counted from the assessments, not the gaps.
+    compliance_pct = round(compliant / total_ctrl * 100, 1) if total_ctrl else 0.0
+    unknown        = sorted(cid for cid in assessed if cid not in known_ids)
 
     # Risk register
     risk_items = []
@@ -116,7 +126,7 @@ def analyze(assessment_path: str) -> ComplianceReport:
             treatment=r["treatment"], controls_affected=r["controls_affected"]))
     risk_items.sort(key=lambda x: x.risk_score, reverse=True)
 
-    # Top 5 gaps by gap_score
+    # Top 6 gaps by gap_score
     top_gaps = sorted(gaps, key=lambda g: g.gap_score, reverse=True)[:6]
 
     # Recommendations
@@ -131,16 +141,16 @@ def analyze(assessment_path: str) -> ComplianceReport:
     recs.append(f"Lowest function maturity: '{low_func}' ({func_scores[low_func]:.0f}/100) — allocate resources here first.")
     recs.append("Conduct a formal Tabletop Exercise (TTX) to test Incident Response and Business Continuity plans.")
     recs.append("Implement a formal Vulnerability Management program with defined SLAs for critical/high CVE patching.")
-    recs.append("Define and document organizational Risk Tolerance — align with board/senior management.")
+    recs.append("Define and document organizational risk appetite and tolerance (GV.RM-02) — align with board/senior management.")
     recs.append("Deploy SIEM for log correlation and real-time threat detection across all critical systems.")
-    recs.append("Establish Third-Party Risk Management (TPRM) program with vendor security assessments.")
+    recs.append("Establish a cybersecurity supply chain risk management program (GV.SC) with vendor security assessments.")
 
     return ComplianceReport(
         org_name=org["name"], industry=org["industry"], size=org["size"],
         assessor=org["assessor"], assessment_date=org["assessment_date"],
         scope=org["scope"], framework=_CSF["framework"],
-        total_controls=total_ctrl, assessed=len(assessed),
+        total_controls=total_ctrl, assessed=sum(1 for cid in assessed if cid in known_ids),
         overall_maturity=overall, function_scores=func_scores,
         control_gaps=gaps, risk_register=risk_items,
-        top_gaps=top_gaps, compliance_pct=compliance_pct,
-        recommendations=recs)
+        top_gaps=top_gaps, compliance_pct=compliance_pct, compliant=compliant,
+        recommendations=recs, unknown_controls=unknown)

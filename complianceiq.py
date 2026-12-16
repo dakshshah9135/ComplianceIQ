@@ -2,7 +2,7 @@
 """
 ComplianceIQ v1.0 — GRC Risk & Compliance Analyzer
 Author: Daksh Shah | github.com/dakshshah9135/complianceiq
-Maps organization security controls to NIST CSF, generates risk register & compliance gap report.
+Maps organization security controls to NIST CSF 2.0, generates risk register & compliance gap report.
 
 Usage:
   python complianceiq.py sample_assessments/sample_org.json
@@ -27,14 +27,17 @@ def main():
         print(f"Error: '{args.assessment}' not found."); sys.exit(1)
 
     print(f"\n{B}🛡️  ComplianceIQ v1.0 — GRC Risk & Compliance Analyzer{R}")
-    print(f"{GY}   Framework: NIST Cybersecurity Framework v1.1{R}\n{'─'*60}")
+    print(f"{GY}   Framework: NIST Cybersecurity Framework 2.0{R}\n{'─'*60}")
 
     report = analyze(args.assessment)
 
     print(f"\n  {B}Organization :{R} {report.org_name}")
     print(f"  {B}Industry     :{R} {report.industry}")
     print(f"  {B}Assessor     :{R} {report.assessor}")
-    print(f"  {B}Controls     :{R} {report.assessed}/{report.total_controls} assessed")
+    print(f"  {B}Controls     :{R} {report.assessed}/{report.total_controls} subcategories assessed")
+    if report.unknown_controls:
+        print(f"  \033[33mWarning: {len(report.unknown_controls)} assessed ID(s) are not CSF 2.0 subcategories and were ignored: "
+              f"{', '.join(report.unknown_controls[:8])}{' ...' if len(report.unknown_controls) > 8 else ''}{R}")
 
     print(f"\n  {B}NIST CSF Function Maturity Scores:{R}")
     for fn, sc in report.function_scores.items():
@@ -43,6 +46,7 @@ def main():
         print(f"  {color}{fn:<12}{R} {'█'*bar_len}{'░'*(20-bar_len)} {color}{B}{sc:.0f}/100{R}")
 
     print(f"\n  {B}Overall Maturity: {report.overall_maturity:.0f}/100{R}")
+    print(f"  {B}Compliance     : {report.compliance_pct:.1f}%{R} {GY}({report.compliant}/{report.total_controls} subcategories at Repeatable or above){R}")
 
     print(f"\n  {B}Risk Register ({len(report.risk_register)} items):{R}")
     for r in report.risk_register:
