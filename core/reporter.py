@@ -50,7 +50,7 @@ def generate_report(report, output_path: str) -> str:
         color = FUNC_COLORS.get(fn,"#374151")
         bar_w = int(sc)
         func_cards += f"""
-        <div style="border:1px solid #e5e7eb;border-left:4px solid {color};border-radius:8px;padding:.85rem 1rem;flex:1;min-width:140px">
+        <div style="border:1px solid #e5e7eb;border-left:4px solid {color};border-radius:8px;padding:.85rem 1rem;flex:1 1 0;min-width:100px">
           <div style="font-size:10px;font-weight:700;color:{color};text-transform:uppercase;letter-spacing:.5px">{fn}</div>
           <div style="font-size:1.6rem;font-weight:800;color:#111;margin:4px 0">{sc:.0f}<span style="font-size:12px;color:#6b7280">/100</span></div>
           <div style="background:#e5e7eb;border-radius:4px;height:6px"><div style="background:{color};height:6px;border-radius:4px;width:{bar_w}%"></div></div>
